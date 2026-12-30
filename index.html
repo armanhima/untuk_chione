@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ruang Rahasia: Laci Terkunci</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400&family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --wood-dark: #18110c;
+      --wood-mid: #2a1d14;
+      --paper: #f3e6cc;
+      --brass: #d4ad63;
+      --brass-dark: #8c6a2d;
+      --crimson: #8f2334;
+    }
+
+    * { box-sizing: border-box; user-select: none; }
+    textarea, input { user-select: text; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at 50% 18%, #3c291b 0%, #1d140e 58%, #0f0a07 100%);
+      color: #f3e6cc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-serif-title { font-family: 'Playfair Display', serif; }
+    .font-typewriter { font-family: 'Courier Prime', monospace; }
+
+    #fx-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    /* Warm lamp glow */
+    .lamp-glow {
+      position: fixed;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 680px;
+      height: 420px;
+      background: radial-gradient(ellipse at center, rgba(255, 204, 128, 0.16) 0%, rgba(255, 178, 90, 0.05) 45%, transparent 72%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Glassy dark wood panel */
+    .study-panel {
+      background: linear-gradient(160deg, rgba(44, 31, 22, 0.92), rgba(26, 18, 12, 0.95));
+      border: 1px solid rgba(212, 173, 99, 0.32);
+      box-shadow: 0 22px 55px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 232, 185, 0.1);
+    }
+
+    /* Aged parchment card */
+    .paper-sheet {
+      background: linear-gradient(145deg, #f8eed9 0%, #eddcb8 55%, #e2cca2 100%);
+      color: #2b1e14;
+      border: 1px solid #c9b082;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55), inset 0 0 48px rgba(138, 98, 46, 0.18);
+    }
+
+    /* Navigation Tabs */
+    .nav-tab {
+      background: rgba(24, 16, 11, 0.78);
+      border: 1px solid rgba(212, 173, 99, 0.25);
+      color: #d6c09a;
+      transition: all 0.22s ease;
+    }
+    .nav-tab:hover {
+      border-color: rgba(212, 173, 99, 0.65);
+      color: #fff4dd;
+    }
+    .nav-tab.active {
+      background: linear-gradient(135deg, #f4e7cb, #dec596);
+      color: #24180f;
+      border-color: #d4ad63;
+      font-weight: 700;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+    }
+
+    .stage-panel { display: none; animation: fadeIn 0.35s ease; }
+    .stage-panel.active { display: block; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* =====================================================
+       STAGE 1: 3D ANTIQUE CUBE
+       ===================================================== */
+    .cube-stage {
+      perspective: 950px;
+      touch-action: none;
+      cursor: grab;
+    }
+    .cube-stage:active { cursor: grabbing; }
+
+    .cube-zoom-wrap {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cube-zoom-wrap.zoomed {
+      transform: scale(1.28);
+    }
+
+    .cube {
+      width: 220px;
+      height: 220px;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.08s linear;
+    }
+    @media (max-width: 480px) {
+      .cube { width: 184px; height: 184px; }
+    }
+
+    .cube-face {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border: 5px solid #9d7738;
+      border-radius: 10px;
+      background: linear-gradient(145deg, #f2e1be 0%, #dfc493 60%, #cca971 100%);
+      box-shadow: inset 0 0 28px rgba(68, 42, 18, 0.45), inset 0 0 6px rgba(255, 240, 200, 0.6);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+      backface-visibility: visible;
+      overflow: hidden;
+    }
+
+    /* 6 faces transforms using CSS variable for responsive half-size */
+    .cube { --half: 110px; }
+    @media (max-width: 480px) {
+      .cube { --half: 92px; }
+    }
+    .face-front  { transform: rotateY(0deg) translateZ(var(--half)); }
+    .face-back   { transform: rotateY(180deg) translateZ(var(--half)); }
+    .face-right  { transform: rotateY(90deg) translateZ(var(--half)); }
+    .face-left   { transform: rotateY(-90deg) translateZ(var(--half)); }
+    .face-top    { transform: rotateX(90deg) translateZ(var(--half)); }
+    .face-bottom { transform: rotateX(-90deg) translateZ(var(--half)); }
+
+    /* Hidden subtle numbers blended into vintage art */
+    .hidden-digit {
+      font-family: 'Playfair Display', serif;
+      font-weight: 700;
+      color: rgba(74, 48, 22, 0.58);
+      text-shadow: 0 1px 0 rgba(255, 238, 200, 0.45);
+      transition: color 0.3s ease, transform 0.3s ease;
+    }
+    .cube-zoom-wrap.zoomed .hidden-digit {
+      color: rgba(139, 35, 52, 0.85);
+      transform: scale(1.18);
+    }
+
+    /* Brass Buttons */
+    .btn-brass {
+      background: linear-gradient(135deg, #dbb56e, #a17934);
+      color: #1c130b;
+      border: 1px solid #f5dca5;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+      transition: all 0.2s ease;
+    }
+    .btn-brass:hover {
+      background: linear-gradient(135deg, #e7c582, #b58a3e);
+      transform: translateY(-1px);
+    }
+    .btn-brass:active { transform: scale(0.96); }
+
+    .ctrl-btn {
+      background: rgba(20, 14, 10, 0.8);
+      border: 1px solid rgba(212, 173, 99, 0.4);
+      color: #f0d7a2;
+      transition: all 0.18s ease;
+    }
+    .ctrl-btn:hover {
+      background: rgba(212, 173, 99, 0.2);
+      border-color: #f0d7a2;
+    }
+    .ctrl-btn:active { transform: scale(0.94); }
+
+    /* =====================================================
+       STAGE 2: CODE BOX WITH HINGE
+       ===================================================== */
+    .box-scene { perspective: 1000px; }
+    .lockbox {
+      background: linear-gradient(145deg, #2d231c, #1a130f);
+      border: 4px solid #6e532e;
+      border-radius: 18px;
+      box-shadow: 0 24px 55px rgba(0, 0, 0, 0.7), inset 0 0 25px rgba(0, 0, 0, 0.8);
+      position: relative;
+      overflow: hidden;
+    }
+    .lockbox-lid {
+      background: linear-gradient(150deg, #3c2f25 0%, #241b15 65%, #19130f 100%);
+      border: 2px solid #8f6d34;
+      transform-origin: top center;
+      transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease;
+      backface-visibility: hidden;
+    }
+    .lockbox-lid.open {
+      transform: rotateX(108deg);
+      opacity: 0.15;
+      pointer-events: none;
+    }
+
+    .dial-window {
+      background: linear-gradient(180deg, #0d0a08 0%, #292019 50%, #0d0a08 100%);
+      border: 2px solid #a17934;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Key pickup animation */
+    @keyframes keyFloat {
+      0%, 100% { transform: translateY(0) rotate(-6deg); }
+      50% { transform: translateY(-7px) rotate(4deg); }
+    }
+    .key-glow {
+      filter: drop-shadow(0 0 14px rgba(255, 210, 110, 0.75));
+      animation: keyFloat 2.8s ease-in-out infinite;
+    }
+
+    /* =====================================================
+       STAGE 3: ANTIQUE DESK DRAWER
+       ===================================================== */
+    .desk-frame {
+      background: linear-gradient(180deg, #1b120c 0%, #120c08 100%);
+      border: 5px solid #4a3322;
+      border-radius: 18px;
+      box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.9), 0 24px 60px rgba(0, 0, 0, 0.7);
+      position: relative;
+      overflow: hidden;
+    }
+    .drawer-front {
+      background: linear-gradient(170deg, #4b3322 0%, #362316 55%, #271910 100%);
+      border: 3px solid #755336;
+      box-shadow: inset 0 2px 10px rgba(255, 216, 160, 0.12), 0 14px 30px rgba(0, 0, 0, 0.75);
+      transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.8s ease;
+    }
+    .drawer-front.slide-open {
+      transform: translateY(88%);
+    }
+
+    .keyhole-plate {
+      background: radial-gradient(circle at 35% 30%, #f0d08a 0%, #b88b3d 55%, #6e4f1e 100%);
+      border: 2px solid #f7e1ad;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65), inset 0 1px 4px rgba(255, 255, 255, 0.45);
+      transition: transform 0.2s ease, box-shadow 0.25s ease;
+    }
+    .keyhole-plate.ready-pulse {
+      box-shadow: 0 0 22px rgba(255, 214, 112, 0.85), 0 4px 12px rgba(0, 0, 0, 0.65);
+      animation: pulsePlate 1.6s infinite;
+    }
+    @keyframes pulsePlate {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    /* Animated inserting key */
+    #turning-key {
+      opacity: 0;
+      transform: translateY(-20px) scale(0.7) rotate(0deg);
+      transition: all 0.5s ease;
+      pointer-events: none;
+    }
+    #turning-key.insert {
+      opacity: 1;
+      transform: translateY(0) scale(1) rotate(0deg);
+    }
+    #turning-key.turn {
+      opacity: 1;
+      transform: translateY(0) scale(1) rotate(90deg);
+    }
+
+    /* Wax seal & letter */
+    .wax-seal {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 32% 32%, #c4364a 0%, #8f2334 55%, #5c131f 100%);
+      border: 2px solid #6e1a27;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5), inset 0 1px 4px rgba(255, 255, 255, 0.25);
+    }
+    @keyframes letterPop {
+      from { opacity: 0; transform: translateY(22px) scale(0.94); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .letter-pop { animation: letterPop 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    /* Error shake */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-8px); }
+      40%, 80% { transform: translateX(8px); }
+    }
+    .shake { animation: shake 0.42s ease; }
+
+    /* Inventory slot */
+    .inv-slot {
+      background: rgba(16, 11, 8, 0.85);
+      border: 1.5px dashed rgba(212, 173, 99, 0.38);
+      transition: all 0.22s ease;
+    }
+    .inv-slot.has-item {
+      border-style: solid;
+      border-color: rgba(212, 173, 99, 0.75);
+      background: rgba(58, 41, 24, 0.65);
+      cursor: pointer;
+    }
+    .inv-slot.selected {
+      border-color: #ffe09e;
+      box-shadow: 0 0 18px rgba(255, 214, 112, 0.6);
+      background: rgba(112, 82, 34, 0.55);
+    }
+  </style>
+</head>
+<body class="py-5 px-3 sm:px-6 flex flex-col items-center">
+
+  <div class="lamp-glow"></div>
+  <canvas id="fx-canvas"></canvas>
+
+  <div class="relative z-10 w-full max-w-4xl">
+
+    <!-- Top Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <div class="text-[11px] font-typewriter tracking-[0.22em] text-amber-300/80 uppercase">
+          Ruang Kerja Antik
+        </div>
+        <h1 class="font-serif-title text-2xl sm:text-3xl font-bold text-amber-50">
+          Ruang Rahasia: <span class="text-amber-300">Laci Terkunci</span>
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="audio-btn" onclick="toggleAudio()" class="px-3 py-2 rounded-xl bg-black/50 border border-amber-400/35 text-amber-200 text-xs font-typewriter hover:bg-amber-500/15 transition">
+          🔊 Suara: ON
+        </button>
+        <button onclick="toggleHint()" class="px-3 py-2 rounded-xl bg-black/50 border border-amber-400/35 text-amber-200 text-xs font-typewriter hover:bg-amber-500/15 transition">
+          💡 Petunjuk
+        </button>
+      </div>
+    </header>
+
+    <!-- Hint Banner (Hidden by default) -->
+    <div id="hint-banner" class="hidden mb-4 rounded-xl bg-amber-950/75 border border-amber-400/45 px-4 py-3 text-xs sm:text-sm font-typewriter text-amber-100 flex items-start justify-between gap-3">
+      <p id="hint-text"></p>
+      <button onclick="toggleHint()" class="text-amber-300 hover:text-white font-bold">✕</button>
+    </div>
+
+    <!-- Inventory Bar -->
+    <div class="study-panel rounded-2xl px-4 py-3 mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="text-[11px] font-typewriter uppercase tracking-widest text-amber-300/80">Inventaris:</span>
+        <button id="inv-key-slot" onclick="selectKey()" class="inv-slot rounded-xl px-3 py-1.5 min-w-[140px] h-11 flex items-center justify-center gap-2 text-xs font-typewriter text-amber-200/50">
+          <span id="inv-key-content">[ Slot Kosong ]</span>
+        </button>
+      </div>
+      <div id="inv-status" class="text-[11px] font-typewriter text-amber-200/75">
+        Teliti relik 3D untuk menemukan 3 digit kode kotak sandi.
+      </div>
+    </div>
+
+    <!-- Stage Navigation Tabs -->
+    <nav class="grid grid-cols-3 gap-2 mb-5">
+      <button id="tab-1" onclick="goStage(1)" class="nav-tab active rounded-xl py-2.5 px-2 sm:px-4 text-xs sm:text-sm font-typewriter">
+        1. Relik 3D
+      </button>
+      <button id="tab-2" onclick="goStage(2)" class="nav-tab rounded-xl py-2.5 px-2 sm:px-4 text-xs sm:text-sm font-typewriter">
+        2. Kotak Sandi
+      </button>
+      <button id="tab-3" onclick="goStage(3)" class="nav-tab rounded-xl py-2.5 px-2 sm:px-4 text-xs sm:text-sm font-typewriter">
+        3. Laci Rahasia
+      </button>
+    </nav>
+
+    <!-- =====================================================
+         STAGE 1: 3D ROTATABLE ANTIQUE CUBE
+         ===================================================== -->
+    <section id="stage-1" class="stage-panel active">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <!-- 3D Viewer Card -->
+        <div class="lg:col-span-2 study-panel rounded-2xl p-5 flex flex-col items-center justify-between min-h-[420px]">
+          <div class="w-full flex items-center justify-between text-xs font-typewriter text-amber-200/80 mb-2">
+            <span>Seret untuk memutar • Sisi aktif: <strong id="active-face-label" class="text-amber-300">Depan</strong></span>
+            <button id="zoom-btn" onclick="toggleZoom()" class="ctrl-btn px-3 py-1 rounded-lg text-xs font-typewriter">
+              🔍 Kaca Pembesar
+            </button>
+          </div>
+
+          <!-- 3D Scene -->
+          <div id="cube-stage" class="cube-stage w-full flex-1 flex items-center justify-center py-6">
+            <div id="cube-zoom-wrap" class="cube-zoom-wrap">
+              <div id="antique-cube" class="cube">
+
+                <!-- FRONT: Bintang (No digit) -->
+                <div class="cube-face face-front">
+                  <svg viewBox="0 0 100 100" class="w-24 h-24 text-amber-950/75" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="50" cy="50" r="38" stroke-dasharray="3 3" opacity="0.5"/>
+                    <polygon points="50,14 59,38 85,38 64,53 72,79 50,63 28,79 36,53 15,38 41,38" fill="rgba(160,118,52,0.22)"/>
+                    <circle cx="50" cy="50" r="5" fill="currentColor"/>
+                  </svg>
+                  <span class="font-serif-title text-xs tracking-widest text-amber-950/70 mt-1">BINTANG</span>
+                </div>
+
+                <!-- BACK: Bulan + Hidden Digit "7" -->
+                <div class="cube-face face-back">
+                  <svg viewBox="0 0 100 100" class="w-24 h-24 text-amber-950/75" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="50" cy="50" r="38" stroke-dasharray="4 3" opacity="0.45"/>
+                    <path d="M58 20 A28 28 0 1 0 80 68 A22 22 0 1 1 58 20 Z" fill="rgba(130,90,40,0.25)"/>
+                    <circle cx="32" cy="30" r="1.5" fill="currentColor"/>
+                    <circle cx="24" cy="56" r="1.5" fill="currentColor"/>
+                  </svg>
+                  <span class="font-serif-title text-xs tracking-widest text-amber-950/70 mt-1">BULAN</span>
+                  <span class="hidden-digit absolute bottom-3 right-4 text-xl">7</span>
+                </div>
+
+                <!-- RIGHT: Jam Saku (No digit) -->
+                <div class="cube-face face-right">
+                  <svg viewBox="0 0 100 100" class="w-24 h-24 text-amber-950/75" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="44" y="10" width="12" height="8" rx="2"/>
+                    <circle cx="50" cy="54" r="32" fill="rgba(160,118,52,0.18)"/>
+                    <line x1="50" y1="54" x2="50" y2="32" stroke-width="2.5"/>
+                    <line x1="50" y1="54" x2="66" y2="54" stroke-width="2"/>
+                    <circle cx="50" cy="54" r="2.5" fill="currentColor"/>
+                  </svg>
+                  <span class="font-serif-title text-xs tracking-widest text-amber-950/70 mt-1">WAKTU</span>
+                </div>
+
+                <!-- LEFT: Mawar + Hidden Digit "9" -->
+                <div class="cube-face face-left">
+                  <svg viewBox="0 0 100 100" class="w-24 h-24 text-amber-950/75" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M50 82 L50 52" stroke-width="2.2"/>
+                    <path d="M50 66 Q34 62 32 52 Q42 54 50 62" fill="rgba(110,80,40,0.2)"/>
+                    <circle cx="50" cy="36" r="18" fill="rgba(143,35,52,0.18)"/>
+                    <path d="M40 36 Q50 22 60 36 Q50 50 40 36 Z"/>
+                    <circle cx="50" cy="36" r="5" fill="rgba(143,35,52,0.35)"/>
+                  </svg>
+                  <span class="font-serif-title text-xs tracking-widest text-amber-950/70 mt-1">MAWAR</span>
+                  <span class="hidden-digit absolute top-3 left-4 text-xl">9</span>
+                </div>
+
+                <!-- TOP: Kompas (No digit) -->
+                <div class="cube-face face-top">
+                  <svg viewBox="0 0 100 100" class="w-24 h-24 text-amber-950/75" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="50" cy="50" r="35"/>
+                    <polygon points="50,16 56,48 50,54 44,48" fill="rgba(143,35,52,0.45)"/>
+                    <polygon points="50,84 56,52 50,46 44,52" fill="rgba(74,48,22,0.3)"/>
+                    <line x1="16" y1="50" x2="84" y2="50" opacity="0.45"/>
+                  </svg>
+                  <span class="font-serif-title text-xs tracking-widest text-amber-950/70 mt-1">KOMPAS</span>
+                </div>
+
+                <!-- BOTTOM: Surat Tua + Hidden Digit "3" -->
+                <div class="cube-face face-bottom">
+                  <svg viewBox="0 0 100 100" class="w-24 h-24 text-amber-950/75" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="16" y="28" width="68" height="44" rx="4" fill="rgba(160,118,52,0.2)"/>
+                    <path d="M16 30 L50 54 L84 30"/>
+                    <circle cx="50" cy="53" r="6" fill="rgba(143,35,52,0.55)"/>
+                  </svg>
+                  <span class="font-serif-title text-xs tracking-widest text-amber-950/70 mt-1">SURAT</span>
+                  <span class="hidden-digit absolute bottom-3 left-4 text-xl">3</span>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- Rotation Control Buttons -->
+          <div class="w-full flex flex-wrap items-center justify-center gap-2 mt-2">
+            <button onclick="rotateStep(0, -45)" class="ctrl-btn px-3 py-1.5 rounded-lg text-xs font-typewriter">◀ Kiri</button>
+            <button onclick="rotateStep(45, 0)" class="ctrl-btn px-3 py-1.5 rounded-lg text-xs font-typewriter">▲ Atas</button>
+            <button onclick="rotateStep(-45, 0)" class="ctrl-btn px-3 py-1.5 rounded-lg text-xs font-typewriter">▼ Bawah</button>
+            <button onclick="rotateStep(0, 45)" class="ctrl-btn px-3 py-1.5 rounded-lg text-xs font-typewriter">Kanan ▶</button>
+            <button onclick="resetCube()" class="ctrl-btn px-3 py-1.5 rounded-lg text-xs font-typewriter text-amber-300">↺ Reset</button>
+          </div>
+        </div>
+
+        <!-- Notes & Instructions Panel -->
+        <aside class="paper-sheet rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="font-typewriter text-[11px] uppercase tracking-widest text-amber-900/70 mb-1">Arsip Investigasi</div>
+            <h2 class="font-serif-title text-xl font-bold text-stone-900 mb-3">Catatan Urutan Kode</h2>
+            <p class="font-typewriter text-xs leading-6 text-stone-800 mb-4">
+              Pada kubus kayu ini tersembunyi <strong>3 angka rahasia</strong>. Putar ke segala arah dan gunakan <em>Kaca Pembesar</em> agar lebih jelas.
+            </p>
+            <div class="bg-amber-950/10 border border-amber-900/25 rounded-xl p-3 font-typewriter text-xs text-stone-900 space-y-1.5">
+              <div>• Digit 1: Sisi <strong>Bulan</strong> (Belakang)</div>
+              <div>• Digit 2: Sisi <strong>Surat</strong> (Bawah)</div>
+              <div>• Digit 3: Sisi <strong>Mawar</strong> (Kiri)</div>
+            </div>
+          </div>
+
+          <div>
+            <label for="scratch-notes" class="block font-typewriter text-xs font-bold text-amber-950 mb-1">Catatan Sementara (Auto-save)</label>
+            <textarea id="scratch-notes" rows="3" oninput="saveNotes(this.value)" placeholder="Tulis angka yang kamu temukan..." class="w-full rounded-xl bg-amber-50/85 border border-amber-900/35 p-2.5 font-typewriter text-xs text-stone-900 outline-none focus:border-amber-800 resize-none"></textarea>
+          </div>
+
+          <button onclick="goStage(2)" class="btn-brass w-full py-2.5 rounded-xl font-typewriter text-xs font-bold uppercase tracking-wider">
+            Menuju Kotak Sandi →
+          </button>
+        </aside>
+
+      </div>
+    </section>
+
+    <!-- =====================================================
+         STAGE 2: 3-DIGIT CODE BOX (CONTAINS ANTIQUE KEY)
+         ===================================================== -->
+    <section id="stage-2" class="stage-panel">
+      <div class="study-panel rounded-2xl p-5 sm:p-8 flex flex-col items-center">
+        <div class="text-center max-w-md mb-6">
+          <div class="font-typewriter text-[11px] uppercase tracking-widest text-amber-300/80 mb-1">Tahap 02</div>
+          <h2 class="font-serif-title text-2xl sm:text-3xl font-bold text-amber-50 mb-2">Kotak Sandi Kuningan</h2>
+          <p class="font-typewriter text-xs sm:text-sm text-amber-100/75">
+            Masukkan 3 digit kode yang tersembunyi pada kubus antik untuk membuka kotak ini.
+          </p>
+        </div>
+
+        <div class="box-scene w-full max-w-md">
+          <div id="lockbox" class="lockbox min-h-[300px] p-6 flex items-center justify-center">
+
+            <!-- Box Interior with Antique Key -->
+            <div class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#2a1612] to-[#120a07]">
+              <div id="key-inside-wrap" class="flex flex-col items-center gap-4">
+                <svg viewBox="0 0 120 60" class="w-36 h-20 key-glow">
+                  <defs>
+                    <linearGradient id="brassKey" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#ffe7a8"/>
+                      <stop offset="50%" stop-color="#d4ad63"/>
+                      <stop offset="100%" stop-color="#8c6728"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="26" cy="30" r="16" fill="none" stroke="url(#brassKey)" stroke-width="6"/>
+                  <circle cx="26" cy="30" r="6" fill="none" stroke="url(#brassKey)" stroke-width="3"/>
+                  <rect x="40" y="26" width="64" height="8" rx="4" fill="url(#brassKey)"/>
+                  <rect x="82" y="34" width="6" height="12" rx="1" fill="url(#brassKey)"/>
+                  <rect x="94" y="34" width="6" height="15" rx="1" fill="url(#brassKey)"/>
+                </svg>
+                <p class="font-serif-title text-lg text-amber-200">Kunci Kuningan Antik</p>
+                <button onclick="takeKey()" class="btn-brass px-6 py-2.5 rounded-xl font-typewriter text-xs font-bold uppercase tracking-wider">
+                  Ambil Kunci
+                </button>
+              </div>
+              <div id="key-taken-msg" class="hidden font-typewriter text-xs text-amber-200/80 space-y-3">
+                <p>✓ Kunci Kuningan sudah masuk ke inventaris di atas.</p>
+                <button onclick="goStage(3)" class="btn-brass px-6 py-2.5 rounded-xl font-typewriter text-xs font-bold uppercase tracking-wider">
+                  Buka Laci Rahasia →
+                </button>
+              </div>
+            </div>
+
+            <!-- Box Lid with 3 Rotary Dials -->
+            <div id="lockbox-lid" class="lockbox-lid relative z-10 w-full rounded-xl p-6 flex flex-col items-center">
+              <div class="w-full flex items-center justify-between text-[10px] font-typewriter tracking-widest text-amber-300/75 mb-4">
+                <span>KUNCI 3-DIGIT</span>
+                <span id="box-status">TERKUNCI</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-3 sm:gap-5 w-full max-w-[260px] mb-6">
+                <div class="flex flex-col items-center gap-1.5">
+                  <button onclick="spinDial(0, 1)" class="ctrl-btn w-full py-1 rounded-md text-xs">▲</button>
+                  <div id="dial-0" class="dial-window w-full h-16 rounded-lg flex items-center justify-center font-typewriter text-3xl font-bold text-amber-200">0</div>
+                  <button onclick="spinDial(0, -1)" class="ctrl-btn w-full py-1 rounded-md text-xs">▼</button>
+                </div>
+                <div class="flex flex-col items-center gap-1.5">
+                  <button onclick="spinDial(1, 1)" class="ctrl-btn w-full py-1 rounded-md text-xs">▲</button>
+                  <div id="dial-1" class="dial-window w-full h-16 rounded-lg flex items-center justify-center font-typewriter text-3xl font-bold text-amber-200">0</div>
+                  <button onclick="spinDial(1, -1)" class="ctrl-btn w-full py-1 rounded-md text-xs">▼</button>
+                </div>
+                <div class="flex flex-col items-center gap-1.5">
+                  <button onclick="spinDial(2, 1)" class="ctrl-btn w-full py-1 rounded-md text-xs">▲</button>
+                  <div id="dial-2" class="dial-window w-full h-16 rounded-lg flex items-center justify-center font-typewriter text-3xl font-bold text-amber-200">0</div>
+                  <button onclick="spinDial(2, -1)" class="ctrl-btn w-full py-1 rounded-md text-xs">▼</button>
+                </div>
+              </div>
+
+              <button onclick="tryOpenBox()" class="btn-brass w-full py-3 rounded-xl font-typewriter text-sm font-bold uppercase tracking-widest">
+                Buka Kotak
+              </button>
+              <div id="box-feedback" class="min-h-[20px] mt-3 font-typewriter text-xs text-rose-300 text-center"></div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================
+         STAGE 3: SECRET ANTIQUE DRAWER
+         ===================================================== -->
+    <section id="stage-3" class="stage-panel">
+      <div class="study-panel rounded-2xl p-5 sm:p-8 flex flex-col items-center">
+        <div class="text-center max-w-md mb-6">
+          <div class="font-typewriter text-[11px] uppercase tracking-widest text-amber-300/80 mb-1">Tahap 03</div>
+          <h2 class="font-serif-title text-2xl sm:text-3xl font-bold text-amber-50 mb-2">Laci Rahasia Meja</h2>
+          <p class="font-typewriter text-xs sm:text-sm text-amber-100/75">
+            Pilih Kunci Kuningan dari slot inventaris di atas, lalu klik lubang kunci laci untuk membukanya.
+          </p>
+        </div>
+
+        <div id="desk-frame" class="desk-frame w-full max-w-lg min-h-[340px] flex items-center justify-center p-4">
+
+          <!-- Drawer Interior (Envelope & Final Letter) -->
+          <div class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-gradient-to-b from-[#2b1a12] to-[#140b07]">
+
+            <!-- Sealed Envelope -->
+            <div id="sealed-envelope" onclick="openWaxLetter()" class="paper-sheet rounded-xl p-6 max-w-xs w-full cursor-pointer transition hover:scale-105 flex flex-col items-center">
+              <div class="font-typewriter text-[10px] tracking-[0.22em] text-amber-900/70 uppercase mb-3">Surat Tersegel</div>
+              <div class="wax-seal flex items-center justify-center text-amber-100 text-xl mb-3">❤</div>
+              <p class="font-serif-title text-lg font-bold text-stone-900 mb-1">Untuk Bubub Chione</p>
+              <p class="font-typewriter text-[11px] text-stone-700">Ketuk segel lilin merah untuk membuka...</p>
+            </div>
+
+            <!-- Revealed Letter -->
+            <div id="opened-letter" class="hidden paper-sheet letter-pop rounded-xl p-7 max-w-sm w-full text-center">
+              <div class="font-typewriter text-[10px] tracking-[0.24em] text-rose-800 uppercase mb-2">Pesan Rahasia</div>
+              <div class="font-serif-title text-3xl sm:text-4xl font-bold text-rose-900 my-4 leading-tight">
+                lope bubub chione
+              </div>
+              <p class="font-typewriter text-xs text-stone-700 leading-relaxed mb-5">
+                Kamu berhasil memutar relik, menemukan kunci kuningan, dan membuka laci terakhir ini.
+              </p>
+              <button onclick="resetGame()" class="btn-brass px-6 py-2.5 rounded-xl font-typewriter text-xs font-bold uppercase tracking-wider">
+                ↺ Main Lagi
+              </button>
+            </div>
+
+          </div>
+
+          <!-- Sliding Wooden Drawer Front -->
+          <div id="drawer-front" onclick="tryOpenDrawer()" class="drawer-front relative z-10 w-full h-[290px] rounded-xl flex flex-col items-center justify-center cursor-pointer">
+            <!-- Decorative wooden trim -->
+            <div class="absolute inset-4 border-2 border-amber-900/45 rounded-lg pointer-events-none"></div>
+
+            <!-- Keyhole brass plate -->
+            <div id="keyhole-plate" class="keyhole-plate relative w-20 h-24 rounded-full flex items-center justify-center">
+              <div class="flex flex-col items-center">
+                <div class="w-4 h-4 rounded-full bg-stone-950 shadow-inner"></div>
+                <div class="w-2.5 h-6 bg-stone-950 -mt-1 rounded-b-sm shadow-inner"></div>
+              </div>
+              <!-- Animated inserting key -->
+              <svg id="turning-key" viewBox="0 0 80 80" class="w-16 h-16 absolute">
+                <circle cx="40" cy="40" r="14" fill="none" stroke="#ffe5a3" stroke-width="5"/>
+                <rect x="37" y="52" width="6" height="22" rx="2" fill="#ffe5a3"/>
+                <rect x="43" y="64" width="6" height="4" fill="#ffe5a3"/>
+              </svg>
+            </div>
+
+            <div id="drawer-label" class="mt-5 font-typewriter text-xs tracking-widest uppercase text-amber-200/80">
+              Klik lubang kunci
+            </div>
+            <div id="drawer-feedback" class="min-h-[20px] mt-2 font-typewriter text-xs text-rose-300 px-4 text-center"></div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // =====================================================
+    // WEB AUDIO API SYNTHESIZED SOUND EFFECTS
+    // =====================================================
+    let audioCtx = null;
+    let audioEnabled = true;
+
+    function getAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function toggleAudio() {
+      audioEnabled = !audioEnabled;
+      document.getElementById('audio-btn').textContent = audioEnabled ? '🔊 Suara: ON' : '🔇 Suara: OFF';
+      if (audioEnabled) playTone(560, 0.05, 'triangle', 0.07);
+    }
+
+    function playTone(freq = 420, dur = 0.06, type = 'triangle', vol = 0.07) {
+      if (!audioEnabled) return;
+      const ctx = getAudio();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.45), ctx.currentTime + dur);
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + dur);
+    }
+
+    function playChord(freqs) {
+      if (!audioEnabled) return;
+      freqs.forEach((f, i) => setTimeout(() => playTone(f, 0.28, 'sine', 0.06), i * 100));
+    }
+
+    // =====================================================
+    // NAVIGATION & HINTS
+    // =====================================================
+    let currentStage = 1;
+    const hints = {
+      1: 'Petunjuk Tahap 1: Putar kubus ke sisi Bulan (Belakang), Surat (Bawah), dan Mawar (Kiri). Aktifkan Kaca Pembesar agar angka tersembunyi terlihat jelas.',
+      2: 'Petunjuk Tahap 2: Urutan 3 digit kode adalah (Bulan) - (Surat) - (Mawar). Coba masukkan kembali ke tiga roda putar.',
+      3: 'Petunjuk Tahap 3: Pastikan kamu sudah mengambil Kunci Kuningan di Tahap 2, klik slot Inventaris agar kunci aktif (bercahaya), lalu klik lubang kunci laci.'
+    };
+
+    function goStage(n) {
+      currentStage = n;
+      playTone(490, 0.04, 'triangle', 0.06);
+      for (let i = 1; i <= 3; i++) {
+        document.getElementById(`tab-${i}`).classList.toggle('active', i === n);
+        document.getElementById(`stage-${i}`).classList.toggle('active', i === n);
+      }
+      if (!document.getElementById('hint-banner').classList.contains('hidden')) {
+        document.getElementById('hint-text').textContent = hints[n];
+      }
+    }
+
+    function toggleHint() {
+      const banner = document.getElementById('hint-banner');
+      banner.classList.toggle('hidden');
+      document.getElementById('hint-text').textContent = hints[currentStage];
+      playTone(620, 0.045, 'sine', 0.05);
+    }
+
+    // =====================================================
+    // NOTES AUTO-SAVE
+    // =====================================================
+    function saveNotes(val) {
+      try { localStorage.setItem('ruang_rahasia_notes', val); } catch (e) {}
+    }
+    (function loadNotes() {
+      try {
+        const saved = localStorage.getItem('ruang_rahasia_notes');
+        if (saved !== null) document.getElementById('scratch-notes').value = saved;
+      } catch (e) {}
+    })();
+
+    // =====================================================
+    // STAGE 1: 3D CUBE ROTATION (MOUSE + TOUCH + BUTTONS)
+    // =====================================================
+    let rotX = -18;
+    let rotY = 28;
+    let isDragging = false;
+    let startX = 0, startY = 0;
+    let isZoomed = false;
+
+    const cubeEl = document.getElementById('antique-cube');
+    const cubeStage = document.getElementById('cube-stage');
+
+    function updateCubeTransform() {
+      cubeEl.style.transform = `rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+      updateActiveFaceLabel();
+    }
+
+    function updateActiveFaceLabel() {
+      const nx = ((rotX % 360) + 360) % 360;
+      const ny = ((rotY % 360) + 360) % 360;
+      let label = 'Depan (Bintang)';
+      if (nx > 45 && nx < 135) label = 'Bawah (Surat)';
+      else if (nx > 225 && nx < 315) label = 'Atas (Kompas)';
+      else if (ny > 45 && ny <= 135) label = 'Kiri (Mawar)';
+      else if (ny > 135 && ny <= 225) label = 'Belakang (Bulan)';
+      else if (ny > 225 && ny <= 315) label = 'Kanan (Waktu)';
+      document.getElementById('active-face-label').textContent = label;
+    }
+
+    function rotateStep(dx, dy) {
+      rotX += dx;
+      rotY += dy;
+      cubeEl.style.transition = 'transform 0.35s ease';
+      updateCubeTransform();
+      setTimeout(() => { cubeEl.style.transition = 'transform 0.08s linear'; }, 360);
+      playTone(360, 0.035, 'triangle', 0.05);
+    }
+
+    function resetCube() {
+      rotX = -18;
+      rotY = 28;
+      cubeEl.style.transition = 'transform 0.45s ease';
+      updateCubeTransform();
+      setTimeout(() => { cubeEl.style.transition = 'transform 0.08s linear'; }, 460);
+      playTone(520, 0.04, 'sine', 0.05);
+    }
+
+    function toggleZoom() {
+      isZoomed = !isZoomed;
+      document.getElementById('cube-zoom-wrap').classList.toggle('zoomed', isZoomed);
+      document.getElementById('zoom-btn').textContent = isZoomed ? '🔎 Perkecil' : '🔍 Kaca Pembesar';
+      playTone(isZoomed ? 660 : 440, 0.05, 'sine', 0.05);
+    }
+
+    cubeStage.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      cubeStage.setPointerCapture(e.pointerId);
+    });
+    cubeStage.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      rotY += dx * 0.55;
+      rotX -= dy * 0.55;
+      startX = e.clientX;
+      startY = e.clientY;
+      updateCubeTransform();
+    });
+    cubeStage.addEventListener('pointerup', () => { isDragging = false; });
+    cubeStage.addEventListener('pointercancel', () => { isDragging = false; });
+    updateCubeTransform();
+
+    // =====================================================
+    // STAGE 2: 3-DIGIT LOCKBOX (CODE: 7 - 3 - 9)
+    // =====================================================
+    const dials = [0, 0, 0];
+    const SECRET_CODE = '739';
+    let boxUnlocked = false;
+    let hasKey = false;
+    let keySelected = false;
+    let drawerUnlocked = false;
+
+    function spinDial(idx, delta) {
+      if (boxUnlocked) return;
+      dials[idx] = (dials[idx] + delta + 10) % 10;
+      document.getElementById(`dial-${idx}`).textContent = dials[idx];
+      document.getElementById('box-feedback').textContent = '';
+      playTone(delta > 0 ? 480 : 380, 0.04, 'triangle', 0.07);
+    }
+
+    function tryOpenBox() {
+      if (boxUnlocked) return;
+      const code = dials.join('');
+      const fb = document.getElementById('box-feedback');
+      if (code === SECRET_CODE) {
+        boxUnlocked = true;
+        playChord([330, 440, 554.37, 659.25]);
+        document.getElementById('box-status').textContent = 'TERBUKA';
+        document.getElementById('box-status').classList.add('text-emerald-400');
+        document.getElementById('lockbox-lid').classList.add('open');
+        fb.textContent = '';
+      } else {
+        playTone(150, 0.16, 'sawtooth', 0.08);
+        fb.textContent = 'Kode salah! Periksa kembali sisi Bulan, Surat, dan Mawar.';
+        const box = document.getElementById('lockbox');
+        box.classList.remove('shake');
+        void box.offsetWidth;
+        box.classList.add('shake');
+      }
+    }
+
+    function takeKey() {
+      hasKey = true;
+      playChord([523.25, 659.25, 783.99]);
+      document.getElementById('key-inside-wrap').classList.add('hidden');
+      document.getElementById('key-taken-msg').classList.remove('hidden');
+
+      const slot = document.getElementById('inv-key-slot');
+      slot.classList.add('has-item');
+      document.getElementById('inv-key-content').innerHTML = '🗝️ <span class="text-amber-100 font-bold">Kunci Kuningan</span>';
+      document.getElementById('inv-status').textContent = 'Klik Kunci Kuningan untuk menggunakannya pada laci!';
+    }
+
+    function selectKey() {
+      if (!hasKey || drawerUnlocked) return;
+      keySelected = !keySelected;
+      document.getElementById('inv-key-slot').classList.toggle('selected', keySelected);
+      document.getElementById('keyhole-plate').classList.toggle('ready-pulse', keySelected);
+      document.getElementById('inv-status').textContent = keySelected
+        ? 'Kunci aktif! Sekarang klik lubang kunci di Laci Rahasia.'
+        : 'Kunci tidak dipilih. Klik untuk mengaktifkan.';
+      playTone(keySelected ? 680 : 420, 0.045, 'sine', 0.06);
+    }
+
+    // =====================================================
+    // STAGE 3: SECRET DRAWER & FINAL LETTER
+    // =====================================================
+    function tryOpenDrawer() {
+      if (drawerUnlocked) return;
+      const fb = document.getElementById('drawer-feedback');
+
+      if (!hasKey) {
+        playTone(150, 0.14, 'sawtooth', 0.07);
+        fb.textContent = 'Laci terkunci! Kamu butuh Kunci Kuningan dari Kotak Sandi.';
+        shakeEl('desk-frame');
+        return;
+      }
+
+      if (!keySelected) {
+        playTone(220, 0.1, 'triangle', 0.07);
+        fb.textContent = 'Pilih Kunci Kuningan di slot Inventaris terlebih dahulu.';
+        shakeEl('inv-key-slot');
+        return;
+      }
+
+      drawerUnlocked = true;
+      fb.textContent = '';
+      document.getElementById('drawer-label').textContent = 'Membuka laci...';
+      document.getElementById('keyhole-plate').classList.remove('ready-pulse');
+      const keySvg = document.getElementById('turning-key');
+      keySvg.classList.add('insert');
+
+      setTimeout(() => {
+        playTone(280, 0.12, 'triangle', 0.08);
+        keySvg.classList.add('turn');
+      }, 380);
+
+      setTimeout(() => {
+        playChord([392, 493.88, 587.33, 783.99]);
+        document.getElementById('drawer-front').classList.add('slide-open');
+        document.getElementById('inv-status').textContent = 'Laci berhasil dibuka! Ketuk segel lilin surat.';
+      }, 900);
+    }
+
+    function openWaxLetter() {
+      playChord([440, 554.37, 659.25, 880]);
+      document.getElementById('sealed-envelope').classList.add('hidden');
+      document.getElementById('opened-letter').classList.remove('hidden');
+      spawnHearts(70);
+    }
+
+    function shakeEl(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('shake');
+      void el.offsetWidth;
+      el.classList.add('shake');
+    }
+
+    function resetGame() {
+      dials[0] = dials[1] = dials[2] = 0;
+      for (let i = 0; i < 3; i++) document.getElementById(`dial-${i}`).textContent = '0';
+      boxUnlocked = false;
+      hasKey = false;
+      keySelected = false;
+      drawerUnlocked = false;
+
+      document.getElementById('lockbox-lid').classList.remove('open');
+      document.getElementById('box-status').textContent = 'TERKUNCI';
+      document.getElementById('box-status').classList.remove('text-emerald-400');
+      document.getElementById('key-inside-wrap').classList.remove('hidden');
+      document.getElementById('key-taken-msg').classList.add('hidden');
+
+      const slot = document.getElementById('inv-key-slot');
+      slot.classList.remove('has-item', 'selected');
+      document.getElementById('inv-key-content').textContent = '[ Slot Kosong ]';
+      document.getElementById('inv-status').textContent = 'Teliti relik 3D untuk menemukan 3 digit kode kotak sandi.';
+
+      document.getElementById('drawer-front').classList.remove('slide-open');
+      document.getElementById('drawer-label').textContent = 'Klik lubang kunci';
+      document.getElementById('turning-key').classList.remove('insert', 'turn');
+      document.getElementById('sealed-envelope').classList.remove('hidden');
+      document.getElementById('opened-letter').classList.add('hidden');
+
+      resetCube();
+      goStage(1);
+    }
+
+    // =====================================================
+    // SOFT HEART CONFETTI CANVAS
+    // =====================================================
+    const canvas = document.getElementById('fx-canvas');
+    const ctx = canvas.getContext('2d');
+    let W = canvas.width = window.innerWidth;
+    let H = canvas.height = window.innerHeight;
+    window.addEventListener('resize', () => {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    });
+
+    const hearts = [];
+    function spawnHearts(count) {
+      const palette = ['#ff6b81', '#ff8fab', '#ffd166', '#f4a261', '#e76f51'];
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = Math.random() * 5 + 1.4;
+        hearts.push({
+          x: W / 2,
+          y: H / 2,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 2,
+          size: Math.random() * 11 + 8,
+          alpha: 1,
+          color: palette[Math.floor(Math.random() * palette.length)]
+        });
+      }
+    }
+
+    function drawHeart(x, y, s, color, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      const top = s * 0.3;
+      ctx.moveTo(0, top);
+      ctx.bezierCurveTo(0, 0, -s / 2, 0, -s / 2, top);
+      ctx.bezierCurveTo(-s / 2, (s + top) / 2, 0, (s + top) / 1.35, 0, s);
+      ctx.bezierCurveTo(0, (s + top) / 1.35, s / 2, (s + top) / 2, s / 2, top);
+      ctx.bezierCurveTo(s / 2, 0, 0, 0, 0, top);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function loopFX() {
+      ctx.clearRect(0, 0, W, H);
+      for (let i = hearts.length - 1; i >= 0; i--) {
+        const h = hearts[i];
+        h.x += h.vx;
+        h.y += h.vy;
+        h.vy += 0.06;
+        h.alpha -= 0.01;
+        if (h.alpha <= 0) { hearts.splice(i, 1); continue; }
+        drawHeart(h.x, h.y, h.size, h.color, h.alpha);
+      }
+      requestAnimationFrame(loopFX);
+    }
+    loopFX();
+  </script>
+</body>
+</html>
